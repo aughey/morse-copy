@@ -37,6 +37,7 @@ pub enum Phase {
     Playing,
     LoadingWords,
     PlayingWords,
+    PlayingCalls,
     Listening,
     Typing,
     Feedback,
@@ -51,8 +52,11 @@ impl Phase {
     pub fn words(self) -> bool {
         matches!(self, Self::LoadingWords | Self::PlayingWords)
     }
+    pub fn continuous(self) -> bool {
+        self.words() || self == Self::PlayingCalls
+    }
     pub fn can_replay(self) -> bool {
-        self.active() && !self.words() && self != Self::Loading
+        self.active() && !self.continuous() && self != Self::Loading
     }
     pub fn label(self, mode: Mode, spoken_words: bool) -> &'static str {
         match self {
@@ -70,7 +74,7 @@ impl Phase {
                 }
             }
             Self::LoadingWords => "Loading the word list",
-            Self::PlayingWords => "Receiving Morse",
+            Self::PlayingWords | Self::PlayingCalls => "Receiving Morse",
             Self::Listening => "Your turn · listening",
             Self::Typing => "Your turn · copy",
             Self::Feedback => "Copy checked",
@@ -192,7 +196,7 @@ impl Awake {
 struct Runtime {
     ctx: Option<AudioContext>,
     playback: Option<Playback>,
-    word_radio: Playback,
+    continuous_radio: Playback,
     mic: Option<Rc<Microphone>>,
     voice: Option<Rc<Model>>,
     keyer: Option<Rc<DeepCw>>,
@@ -313,7 +317,7 @@ impl Session {
     pub fn change_mode(self, mode: Mode) {
         self.change(|s| s.mode = mode);
         let phase = self.phase();
-        if phase.active() && !phase.words() && !self.spoken_words() {
+        if phase.active() && !phase.continuous() && !self.spoken_words() {
             self.end();
             self.feedback("Answer mode changed. Press Start practice to begin.");
         } else if phase == Phase::Idle {
@@ -330,7 +334,7 @@ impl Session {
         let mut state = runtime.borrow_mut();
         state.epoch = state.epoch.wrapping_add(1);
         state.playback = None;
-        state.word_radio = Playback::default();
+        state.continuous_radio = Playback::default();
         if let Some(mic) = &state.mic {
             mic.active(None);
         }
@@ -382,13 +386,15 @@ impl Session {
         }
         self.invalidate();
         self.runtime().borrow_mut().mic = None;
-        if phase.words() {
+        if phase.continuous() {
             audio::set_session_type("auto");
         }
         self.display(
             Phase::Paused,
             "A good place to pause.",
-            if phase.words() {
+            if phase == Phase::PlayingCalls {
+                "Press Start random call signs whenever you’re ready to copy again."
+            } else if phase.words() {
                 "Press Start random words whenever you’re ready to copy again."
             } else if self.spoken_words() {
                 "Press Start spoken words whenever you’re ready to copy again."
@@ -545,6 +551,14 @@ impl Session {
     }
 
     pub fn start_words(self, letters: String) {
+        self.start_continuous(Some(letters));
+    }
+
+    pub fn start_calls(self) {
+        self.start_continuous(None);
+    }
+
+    fn start_continuous(self, letters: Option<String>) {
         if self.phase().active() {
             return;
         }
@@ -558,14 +572,24 @@ impl Session {
             s.revealed = None;
         });
         self.display(
-            Phase::LoadingWords,
-            "Getting random words ready.",
-            "The words will play one after another.",
+            if letters.is_some() {
+                Phase::LoadingWords
+            } else {
+                Phase::PlayingCalls
+            },
+            if letters.is_some() {
+                "Getting random words ready."
+            } else {
+                "Getting random call signs ready."
+            },
+            "Prompts will play one after another until you choose End practice.",
             "",
         );
         self.keep_awake();
         spawn_local(async move {
-            if let Ok(Err(error)) = Abortable::new(self.play_words(&letters), registration).await {
+            if let Ok(Err(error)) =
+                Abortable::new(self.play_continuous(letters.as_deref()), registration).await
+            {
                 if self.valid(token) {
                     self.end();
                     self.feedback(detection::describe(error));
@@ -574,15 +598,25 @@ impl Session {
         });
     }
 
-    async fn play_words(self, letters: &str) -> Result<(), JsValue> {
+    async fn play_continuous(self, letters: Option<&str>) -> Result<(), JsValue> {
         let ctx = self.ctx()?;
         audio::resume(&ctx).await?;
-        self.load_words(letters).await?;
+        if let Some(letters) = letters {
+            self.load_words(letters).await?;
+        }
         let runtime = self.runtime();
         self.display(
-            Phase::PlayingWords,
-            "Listen and copy the words.",
-            "Copy in your head or on paper as the words keep coming.",
+            if letters.is_some() {
+                Phase::PlayingWords
+            } else {
+                Phase::PlayingCalls
+            },
+            if letters.is_some() {
+                "Listen and copy the words."
+            } else {
+                "Listen and copy the call signs."
+            },
+            "Copy in your head or on paper. Choose End practice to stop.",
             "",
         );
         const LEAD: f64 = 0.075;
@@ -590,6 +624,9 @@ impl Session {
         let mut radio_settings = None;
         loop {
             let settings = self.settings.get_untracked();
+            if letters.is_none() {
+                self.new_prompt();
+            }
             let mut state = runtime.borrow_mut();
             let volume = settings.volume / 100.;
             let config = (settings.radio, settings.tone, volume);
@@ -597,11 +634,15 @@ impl Session {
                 let mut radio = Playback::default();
                 let start = ctx.current_time() + LEAD;
                 radio_path = radio.radio(&ctx, start, None, settings.tone, volume, &config.0)?;
-                state.word_radio = radio;
+                state.continuous_radio = radio;
                 radio_settings = Some(config);
             }
-            let word = state.words.as_mut().unwrap().draw();
-            let (marks, duration) = morse::timings(word, settings.speed, settings.spacing);
+            let prompt = if letters.is_some() {
+                state.words.as_mut().unwrap().draw()
+            } else {
+                &state.prompt
+            };
+            let (marks, duration) = morse::timings(prompt, settings.speed, settings.spacing);
             let start = ctx.current_time() + LEAD;
             let mut playback = Playback::default();
             playback.morse(

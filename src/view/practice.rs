@@ -13,7 +13,8 @@ pub(super) fn PracticeStation(session: Session) -> impl IntoView {
                 <div class="station-badges">
                     <span id="modeBadge" class="pill">
                         {move || session.station.with(|s| {
-                            if s.phase.words() { "RANDOM WORDS" }
+                            if s.phase == Phase::PlayingCalls { "RANDOM CALL SIGNS" }
+                            else if s.phase.words() { "RANDOM WORDS" }
                             else if s.spoken_words { "SPOKEN WORDS" }
                             else { session.settings.with(|settings| settings.mode.badge()) }
                         })}
@@ -29,7 +30,7 @@ pub(super) fn PracticeStation(session: Session) -> impl IntoView {
             <div class="station-foot">
                 <span id="inputNote">
                     {move || session.station.with(|s| {
-                        if s.phase.words() { "Continuous copy practice. Listen until you choose End practice." }
+                        if s.phase.continuous() { "Continuous copy practice. Listen until you choose End practice." }
                         else if s.spoken_words { "Say the whole word or say “repeat” to hear it again." }
                         else { session.settings.with(|settings| settings.mode.note()) }
                     })}
@@ -53,7 +54,7 @@ fn StationDisplay(session: Session) -> impl IntoView {
                     })}
                 </span>
             </div>
-            <div class="signal" id="signal" aria-hidden="true" class:active=move || session.station.with(|s| matches!(s.phase, Phase::Playing | Phase::Listening | Phase::PlayingWords))>
+            <div class="signal" id="signal" aria-hidden="true" class:active=move || session.station.with(|s| matches!(s.phase, Phase::Playing | Phase::Listening | Phase::PlayingWords | Phase::PlayingCalls))>
                 {(0..31).map(|_| view! { <span></span> }).collect_view()}
             </div>
             <SessionStats session=session />
@@ -63,7 +64,7 @@ fn StationDisplay(session: Session) -> impl IntoView {
             <p id="instruction">
                 {move || session.station.with(|s| s.instruction)}
             </p>
-            <div class="call" id="call" hidden=move || session.station.with(|s| s.phase.words()) class:revealed=move || session.station.with(|s| s.revealed.is_some()) aria-label=move || session.station.with(|s| s.revealed.clone().unwrap_or_else(|| if s.spoken_words { "Word hidden".into() } else { "Call sign hidden".into() }))>
+            <div class="call" id="call" hidden=move || session.station.with(|s| s.phase.continuous()) class:revealed=move || session.station.with(|s| s.revealed.is_some()) aria-label=move || session.station.with(|s| s.revealed.clone().unwrap_or_else(|| if s.spoken_words { "Word hidden".into() } else { "Call sign hidden".into() }))>
                 {move || session.station.with(|s| s.revealed.clone().unwrap_or_else(|| HIDDEN_CALL.into()))}
             </div>
             <div id="feedback" role="status" aria-live="polite">
@@ -99,6 +100,9 @@ fn PracticeActions(session: Session) -> impl IntoView {
             <button class="primary" id="start" hidden=move || session.station.with(|s| s.phase.active()) disabled=move || session.settings.with(|s| s.mode == Mode::Voice) && session.voice.with(|v| v.busy()) on:click=move |_| session.start()>
                 "▶ Start practice"
             </button>
+            <button class="secondary" id="startCalls" type="button" hidden=move || session.station.with(|s| s.phase.active()) on:click=move |_| session.start_calls()>
+                "▶ Start random call signs"
+            </button>
             <button class="secondary" id="startWords" type="submit" form="wordPractice" hidden=move || session.station.with(|s| s.phase.active())>
                 "▶ Start random words"
             </button>
@@ -131,7 +135,7 @@ fn KeyboardAnswer(session: Session) -> impl IntoView {
     });
 
     view! {
-        <form id="answerForm" class="answer-form" hidden=move || session.station.with(|s| !s.phase.active() || s.phase.words() || s.spoken_words) || !session.settings.with(|s| s.mode == Mode::Keyboard) on:submit=move |ev| { ev.prevent_default(); session.check(&session.answer.get_untracked()); }>
+        <form id="answerForm" class="answer-form" hidden=move || session.station.with(|s| !s.phase.active() || s.phase.continuous() || s.spoken_words) || !session.settings.with(|s| s.mode == Mode::Keyboard) on:submit=move |ev| { ev.prevent_default(); session.check(&session.answer.get_untracked()); }>
             <label for="answer">
                 "Your copy"
             </label>

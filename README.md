@@ -6,6 +6,8 @@ Select **Start spoken words** to hear one Morse word at a time. Say the whole wo
 
 Select **Start random words** for continuous copy practice by ear or on paper. The app loads 500 words from `dist/words.json` on the same site and plays them in shuffled order using your station audio settings. To focus on particular letters, enter them in **Random word letters** before starting. Each word must contain at least one of the entered letters. The filter ignores case and nonletters. The stream continues through a fresh shuffle after each pass. Select **End practice** to stop. Word practice requires no microphone or answers and leaves call sign scores alone.
 
+Select **Start random call signs** for continuous call sign copy practice by ear or on paper. Calls use your selected **Call sign format**, **Include international call signs**, and station audio settings, with a word gap between calls. Each new call differs from the previous one. No microphone or answers are required, and scores stay unchanged. Select **End practice** to stop.
+
 **Live app:** https://aughey.github.io/morse-copy/
 
 ## Source and behavior
@@ -31,7 +33,7 @@ Morse Copy is a Leptos client-side app compiled to WebAssembly. The static files
 
 All URLs are relative so assets and microphone worklets work under `/morse-copy/`. Voice initially downloads approximately 40 MB from the same site; the browser caches the extracted model. Speech audio is processed locally.
 
-Radio effects set to 0 are omitted from the audio processing chain: no corresponding noise buffers, oscillators, filters, or fading automation are created. With all three at 0, Morse uses the direct clean-audio path. In random-word practice, the radio effects continue between words until the session ends. Changes apply on the next playback.
+Radio effects set to 0 are omitted from the audio processing chain: no corresponding noise buffers, oscillators, filters, or fading automation are created. With all three at 0, Morse uses the direct clean-audio path. In random-word and random-call-sign practice, the radio effects continue between prompts until the session ends. Changes apply on the next playback.
 
 ## Answer with an external keyer
 
