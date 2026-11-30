@@ -3,6 +3,29 @@ const MORSE: &[&str] = &[
     "-.", "---", ".--.", "--.-", ".-.", "...", "-", "..-", "...-", ".--", "-..-", "-.--", "--..",
     "-----", ".----", "..---", "...--", "....-", ".....", "-....", "--...", "---..", "----.",
 ];
+
+// Keep the reset marker itself. Decoder word gaps do not interrupt a run of Es.
+pub fn keyer_copy(text: &str) -> &str {
+    let mut start = 0;
+    let mut run_start = 0;
+    let mut count = 0;
+    for (index, letter) in text.char_indices() {
+        if letter.eq_ignore_ascii_case(&'E') {
+            if count == 0 {
+                run_start = index;
+            }
+            count += 1;
+            if count == 4 {
+                start = run_start;
+                count = 0;
+            }
+        } else if !letter.is_whitespace() {
+            count = 0;
+        }
+    }
+    &text[start..]
+}
+
 pub fn normalize(text: &str) -> String {
     let cleaned: String = text
         .to_ascii_lowercase()
@@ -191,6 +214,24 @@ pub fn timings(text: &str, wpm: f64, effective: f64) -> (Vec<(f64, f64)>, f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keyer_reset_retains_four_es_and_subsequent_copy() {
+        for (input, expected) in [
+            ("", ""),
+            ("K1ABC", "K1ABC"),
+            ("WRONGEEE", "WRONGEEE"),
+            ("WRONGEEAEE", "WRONGEEAEE"),
+            ("WRONGEEEE", "EEEE"),
+            ("WRONGEEEEK1ABC", "EEEEK1ABC"),
+            ("WRONG e E e E K1ABC", "e E e E K1ABC"),
+            ("WRONGEEEEAGAIN EEEEK1ABC", "EEEEK1ABC"),
+            ("WRONGEEEEEK1ABC", "EEEEEK1ABC"),
+            ("WRONGEEEEEEEEK1ABC", "EEEEK1ABC"),
+        ] {
+            assert_eq!(keyer_copy(input), expected, "{input}");
+        }
+    }
 
     #[test]
     fn voice_and_farnsworth_copy() {

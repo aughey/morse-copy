@@ -39,6 +39,8 @@ Radio effects set to 0 are omitted from the audio processing chain: no correspon
 
 Expand **Answer with**, select **External keyer · Morse audio**, and start practice. Allow microphone access and place the microphone near the keyer’s speaker. Use a steady sidetone from **400–1200 Hz**, a quiet room, and headphones for the practice audio. Once playback finishes, key the call sign back. Correct calls advance automatically; incomplete or incorrect copies are checked after a pause and the same practice call is replayed.
 
+If you make a mistake while sending, send four consecutive E letters to reset your copy. Everything before those four Es is discarded; the four Es remain in the copy along with everything you send afterwards. You can reset again during the same answer. The normal pause and answer time limits still apply.
+
 This mode uses the wide-band [DeepCW model](https://github.com/e04/deepcw-engine) and ONNX Runtime Web in a dedicated worker, independently of Vosk. The model and runtime load only when keyer practice starts, approximately 26 MB before transfer compression. All assets are served from this site; microphone audio stays on the device. Browser HTTP caching may avoid repeat downloads. Microphone speech enhancement is disabled to preserve CW tones. Decoding is gated off during practice playback and feedback so the app does not score its own audio. Actual accuracy and silence detection depend on keyer volume, room noise, timing, and device performance.
 
 ## Develop and verify

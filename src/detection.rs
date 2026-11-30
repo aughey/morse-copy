@@ -540,10 +540,11 @@ pub async fn listen(
                 }
             }
             Input::Result(text) if !voice => {
+                let text = crate::morse::keyer_copy(&text);
                 return Ok(if text.trim().is_empty() {
                     Output::Empty
                 } else {
-                    Output::Copy(text)
+                    Output::Copy(text.into())
                 });
             }
             Input::Result(text) | Input::Partial(text) => {
@@ -597,6 +598,7 @@ pub async fn listen(
                         format!("{segments} {text}")
                     }
                 } else {
+                    let text = crate::morse::keyer_copy(text);
                     if !text.is_empty() && text != latest {
                         settle = clock.now() + 1800.;
                         latest = text.into();

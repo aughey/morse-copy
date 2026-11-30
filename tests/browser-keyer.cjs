@@ -92,10 +92,16 @@ const assert = require("node:assert/strict");
   await page.evaluate(() => sendMorse("DL1ABC"));
   await page.getByText("Not quite. Listen again.", { exact: true }).waitFor({ timeout: 25_000 });
   assert.match(await page.locator("#feedback").textContent(), /DL1ABC.*Try again/);
+
+  await page.getByText("Your turn. Send your copy.", { exact: true }).waitFor({ timeout: 20_000 });
+  await page.evaluate(() => sendMorse("DL1ABCEEEEK1ABC"));
+  await page.getByText("Not quite. Listen again.", { exact: true }).waitFor({ timeout: 30_000 });
+  assert.match(await page.locator("#feedback").textContent(), /Your copy: EEEEK1ABC.*Try again/);
+  assert.doesNotMatch(await page.locator("#feedback").textContent(), /DL1ABC/);
   await page.locator("#pause").click();
   await page.waitForFunction(() => micTrack.readyState === "ended");
   assert.deepEqual(errors, []);
-  console.log("Real AudioWorklet and DeepCW checked correct and incorrect synthetic keyer audio.");
+  console.log("Real AudioWorklet and DeepCW checked correct, incorrect, and four-E reset keyer audio.");
   await browser.close();
 })().catch((e) => {
   console.error(e);
