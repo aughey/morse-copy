@@ -41,6 +41,8 @@ Expand **Answer with**, select **External keyer · Morse audio**, and start prac
 
 If you make a mistake while sending, send four consecutive E letters to reset your copy. Everything before those four Es is discarded; the four Es remain in the copy along with everything you send afterwards. You can reset again during the same answer. The normal pause and answer time limits still apply.
 
+You can also correct a mistake by sending the complete call sign again without pausing. As soon as the decoded copy contains the correct call sign, it scores as a good copy regardless of earlier decoded characters, including any four-E reset marker. Keyboard and voice answers still require an exact match.
+
 This mode uses the wide-band [DeepCW model](https://github.com/e04/deepcw-engine) and ONNX Runtime Web in a dedicated worker, independently of Vosk. The model and runtime load only when keyer practice starts, approximately 26 MB before transfer compression. All assets are served from this site; microphone audio stays on the device. Browser HTTP caching may avoid repeat downloads. Microphone speech enhancement is disabled to preserve CW tones. Decoding is gated off during practice playback and feedback so the app does not score its own audio. Actual accuracy and silence detection depend on keyer volume, room noise, timing, and device performance.
 
 ## Develop and verify

@@ -84,7 +84,7 @@ const assert = require("node:assert/strict");
   assert.equal(call, "K1ABC");
   await page.locator("#replay").click();
   await page.getByText("Your turn. Send your copy.", { exact: true }).waitFor();
-  await page.evaluate(call => sendMorse(call), call);
+  await page.evaluate(call => sendMorse("DL1ABC" + call), call);
   await page.getByText("Good copy. Nicely done.", { exact: true }).waitFor({ timeout: 25_000 });
   assert.equal(await page.locator("#correct").textContent(), "1");
 
@@ -94,14 +94,18 @@ const assert = require("node:assert/strict");
   assert.match(await page.locator("#feedback").textContent(), /DL1ABC.*Try again/);
 
   await page.getByText("Your turn. Send your copy.", { exact: true }).waitFor({ timeout: 20_000 });
-  await page.evaluate(() => sendMorse("DL1ABCEEEEK1ABC"));
-  await page.getByText("Not quite. Listen again.", { exact: true }).waitFor({ timeout: 30_000 });
-  assert.match(await page.locator("#feedback").textContent(), /Your copy: EEEEK1ABC.*Try again/);
+  await page.locator("#reveal").click();
+  const nextCall = await page.locator("#call").textContent();
+  await page.locator("#replay").click();
+  await page.getByText("Your turn. Send your copy.", { exact: true }).waitFor();
+  await page.evaluate(call => sendMorse("DL1ABCEEEE" + call), nextCall);
+  await page.getByText("Good copy. Nicely done.", { exact: true }).waitFor({ timeout: 30_000 });
+  assert.equal(await page.locator("#correct").textContent(), "2");
   assert.doesNotMatch(await page.locator("#feedback").textContent(), /DL1ABC/);
   await page.locator("#pause").click();
   await page.waitForFunction(() => micTrack.readyState === "ended");
   assert.deepEqual(errors, []);
-  console.log("Real AudioWorklet and DeepCW checked correct, incorrect, and four-E reset keyer audio.");
+  console.log("Real AudioWorklet and DeepCW checked corrected copies, incorrect copies, and four-E resets.");
   await browser.close();
 })().catch((e) => {
   console.error(e);

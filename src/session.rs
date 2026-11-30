@@ -858,7 +858,7 @@ impl Session {
                 engine,
                 token,
                 delay,
-                |copy| copy_text(copy, mode, spoken_words) == prompt,
+                |copy| correct_copy(&copy_text(copy, mode, spoken_words), &prompt, mode),
                 |text| {
                     if self.valid(token) {
                         let prefix = if mode == Mode::Voice {
@@ -981,14 +981,15 @@ impl Session {
         let prompt = self.runtime().borrow().prompt.clone();
         let spoken_words = self.spoken_words();
         let copy = copy_text(text, self.mode(), spoken_words);
-        let good = copy == prompt;
+        let good = correct_copy(&copy, &prompt, self.mode());
         if copy.is_empty()
             || !(matches!(self.phase(), Phase::Typing | Phase::Listening)
                 || (self.phase() == Phase::Playing && good))
         {
             return;
         }
-        if !spoken_words
+        if !good
+            && !spoken_words
             && text
                 .split(|c: char| !c.is_ascii_alphanumeric())
                 .any(|word| word.eq_ignore_ascii_case("repeat"))
@@ -1073,6 +1074,14 @@ impl Session {
         }
         self.runtime().borrow_mut().playback = Some(playback);
         Ok(())
+    }
+}
+
+fn correct_copy(copy: &str, prompt: &str, mode: Mode) -> bool {
+    if mode == Mode::Keyer {
+        morse::keyer_matches(copy, prompt)
+    } else {
+        copy == prompt
     }
 }
 

@@ -26,6 +26,10 @@ pub fn keyer_copy(text: &str) -> &str {
     &text[start..]
 }
 
+pub fn keyer_matches(copy: &str, call: &str) -> bool {
+    !call.is_empty() && copy.contains(call)
+}
+
 pub fn normalize(text: &str) -> String {
     let cleaned: String = text
         .to_ascii_lowercase()
@@ -214,6 +218,17 @@ pub fn timings(text: &str, wpm: f64, effective: f64) -> (Vec<(f64, f64)>, f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keyer_accepts_a_complete_call_after_a_mistake() {
+        for copy in ["K1ABC", "DL1ABCK1ABC", "EEEEK1ABC", "DL1K1ABCX"] {
+            assert!(keyer_matches(copy, "K1ABC"), "{copy}");
+        }
+        for copy in ["", "DL1ABC", "K1AB", "K1AXBC"] {
+            assert!(!keyer_matches(copy, "K1ABC"), "{copy}");
+        }
+        assert!(!keyer_matches("K1ABC", ""));
+    }
 
     #[test]
     fn keyer_reset_retains_four_es_and_subsequent_copy() {
